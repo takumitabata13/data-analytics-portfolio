@@ -90,6 +90,148 @@
           </div>
         </div>
 
+
+        <div class="method-sections">
+          <section class="method-section" id="data-preparation">
+            <div class="method-heading">
+              <span class="method-number">03</span>
+              <div>
+                <p class="method-kicker" data-en="DATA PREPARATION" data-ja="データ準備">DATA PREPARATION</p>
+                <h3 data-en="Preparing the dataset" data-ja="分析用データの準備">Preparing the dataset</h3>
+              </div>
+            </div>
+            <p class="method-intro" data-en="I organized the 2024 trip data and prepared a consolidated table for analysis." data-ja="2024年の利用データを整理し、分析に使用する統合テーブルを準備しました。">I organized the 2024 trip data and prepared a consolidated table for analysis.</p>
+            <div class="method-steps">
+              <article><span>01</span><p data-en="Combined 12 monthly files covering January–December 2024." data-ja="2024年1月から12月までの12か月分のファイルを統合。">Combined 12 monthly files covering January–December 2024.</p></article>
+              <article><span>02</span><p data-en="Organized and reviewed the data in Google Sheets." data-ja="Google Sheetsでデータを整理・確認。">Organized and reviewed the data in Google Sheets.</p></article>
+              <article><span>03</span><p data-en="Created a consolidated analysis table in BigQuery." data-ja="BigQueryに分析用の統合テーブルを作成。">Created a consolidated analysis table in BigQuery.</p></article>
+              <article><span>04</span><p data-en="Prepared ride duration and day-of-week fields for analysis." data-ja="乗車時間と曜日の情報を分析用に準備。">Prepared ride duration and day-of-week fields for analysis.</p></article>
+            </div>
+          </section>
+
+          <section class="method-section" id="sql-analysis">
+            <div class="method-heading">
+              <span class="method-number">04</span>
+              <div>
+                <p class="method-kicker" data-en="SQL ANALYSIS" data-ja="SQL分析">SQL ANALYSIS</p>
+                <h3 data-en="Exploring rider patterns with SQL" data-ja="SQLによる利用傾向の分析">Exploring rider patterns with SQL</h3>
+              </div>
+            </div>
+            <p class="method-intro" data-en="I used COUNT() to measure ride volume, AVG() to calculate average ride duration, and GROUP BY to compare rider types across days of the week and months." data-ja="COUNT()で乗車回数を集計し、AVG()で平均乗車時間を計算。GROUP BYを使い、曜日・月・利用者タイプ別に比較しました。">I used COUNT() to measure ride volume, AVG() to calculate average ride duration, and GROUP BY to compare rider types across days of the week and months.</p>
+            <div class="sql-filter-note"><strong data-en="Data filter applied to all four queries" data-ja="4つのクエリに共通して適用した条件">Data filter applied to all four queries</strong><code>TIMESTAMP_DIFF(ended_at, started_at, SECOND) BETWEEN 60 AND 86400</code><span data-en="Rides shorter than 1 minute or longer than 24 hours were excluded." data-ja="1分未満、または24時間を超える乗車を分析対象から除外しました。">Rides shorter than 1 minute or longer than 24 hours were excluded.</span></div>
+
+            <div class="sql-grid">
+              <article class="sql-card">
+                <div class="sql-card-head"><span>QUERY 06</span><h4 data-en="Ride Count by Day of Week" data-ja="曜日別・利用者タイプ別の乗車回数">Ride Count by Day of Week</h4></div>
+                <p data-en="Counts rides for each rider type by day of the week." data-ja="曜日ごとに、利用者タイプ別の乗車回数を集計します。">Counts rides for each rider type by day of the week.</p>
+                <pre><code>-- 06*_Ride Count by Day of Week
+-- Excluding rides shorter than 1 minute
+-- and longer than 24 hours
+SELECT
+  day_of_week,
+  member_casual,
+  COUNT(*) AS ride_count
+FROM `steady-course-428101-v1.bike_share_data.2024_tripdata`
+WHERE TIMESTAMP_DIFF(ended_at, started_at, SECOND)
+      BETWEEN 60 AND 86400
+GROUP BY
+  day_of_week,
+  member_casual
+ORDER BY
+  day_of_week,
+  member_casual;</code></pre>
+              </article>
+
+              <article class="sql-card">
+                <div class="sql-card-head"><span>QUERY 07</span><h4 data-en="Average Ride Length by Day of Week" data-ja="曜日別・利用者タイプ別の平均乗車時間">Average Ride Length by Day of Week</h4></div>
+                <p data-en="Calculates average ride duration in minutes for each rider type and day." data-ja="曜日・利用者タイプ別に平均乗車時間を分単位で計算します。">Calculates average ride duration in minutes for each rider type and day.</p>
+                <pre><code>-- 07*_Average Ride Length by Day of Week
+-- Excluding rides shorter than 1 minute
+-- and longer than 24 hours
+SELECT
+  day_of_week,
+  member_casual,
+  ROUND(
+    AVG(TIMESTAMP_DIFF(ended_at, started_at, SECOND))/60,
+    2
+  ) AS avg_minutes
+FROM `steady-course-428101-v1.bike_share_data.2024_tripdata`
+WHERE TIMESTAMP_DIFF(ended_at, started_at, SECOND)
+      BETWEEN 60 AND 86400
+GROUP BY
+  day_of_week,
+  member_casual
+ORDER BY
+  day_of_week,
+  member_casual;</code></pre>
+              </article>
+
+              <article class="sql-card">
+                <div class="sql-card-head"><span>QUERY 09 · UPDATED</span><h4 data-en="Monthly Ride Count by Rider Type" data-ja="月別・利用者タイプ別の乗車回数">Monthly Ride Count by Rider Type</h4></div>
+                <p data-en="Counts monthly rides by rider type, applying the ride-duration filter." data-ja="乗車時間の条件を適用し、月別・利用者タイプ別の乗車回数を集計します。">Counts monthly rides by rider type, applying the ride-duration filter.</p>
+                <pre><code>-- 09*- Monthly Ride Count by Rider Type
+-- Excluding rides shorter than 1 minute
+-- and longer than 24 hours
+SELECT
+  EXTRACT(MONTH FROM started_at) AS month,
+  member_casual,
+  COUNT(*) AS ride_count
+FROM `steady-course-428101-v1.bike_share_data.2024_tripdata`
+WHERE TIMESTAMP_DIFF(ended_at, started_at, SECOND)
+      BETWEEN 60 AND 86400
+GROUP BY
+  month,
+  member_casual
+ORDER BY
+  month,
+  member_casual;</code></pre>
+              </article>
+
+              <article class="sql-card">
+                <div class="sql-card-head"><span>QUERY 10</span><h4 data-en="Monthly Average Ride Length by Rider Type" data-ja="月別・利用者タイプ別の平均乗車時間">Monthly Average Ride Length by Rider Type</h4></div>
+                <p data-en="Calculates average monthly ride duration in minutes for each rider type." data-ja="月別・利用者タイプ別に平均乗車時間を分単位で計算します。">Calculates average monthly ride duration in minutes for each rider type.</p>
+                <pre><code>-- 10*_Monthly Avg. Ride Length by Rider Type
+-- Excluding rides shorter than 1 minute
+-- and longer than 24 hours
+SELECT
+  EXTRACT(MONTH FROM started_at) AS month,
+  member_casual,
+  ROUND(
+    AVG(TIMESTAMP_DIFF(ended_at, started_at, SECOND))/60,
+    2
+  ) AS avg_minutes
+FROM `steady-course-428101-v1.bike_share_data.2024_tripdata`
+WHERE TIMESTAMP_DIFF(ended_at, started_at, SECOND)
+      BETWEEN 60 AND 86400
+GROUP BY
+  month,
+  member_casual
+ORDER BY
+  month,
+  member_casual;</code></pre>
+              </article>
+            </div>
+          </section>
+
+          <section class="method-section" id="data-visualization">
+            <div class="method-heading">
+              <span class="method-number">05</span>
+              <div>
+                <p class="method-kicker" data-en="DATA VISUALIZATION" data-ja="データ可視化">DATA VISUALIZATION</p>
+                <h3 data-en="Turning analysis into visual insights" data-ja="分析結果を可視化する">Turning analysis into visual insights</h3>
+              </div>
+            </div>
+            <p class="method-intro" data-en="I used Tableau to create five charts that compare ride volume and average ride duration across rider types, days of the week, months, and bike types." data-ja="Tableauで5つのチャートを作成し、利用者タイプ・曜日・月・自転車タイプ別に、乗車回数と平均乗車時間を比較しました。">I used Tableau to create five charts that compare ride volume and average ride duration across rider types, days of the week, months, and bike types.</p>
+            <div class="visualization-list">
+              <span data-en="Ride Count by Day of Week" data-ja="曜日別の乗車回数">Ride Count by Day of Week</span>
+              <span data-en="Average Ride Length by Day of Week" data-ja="曜日別の平均乗車時間">Average Ride Length by Day of Week</span>
+              <span data-en="Monthly Ride Count by Rider Type" data-ja="月別の乗車回数">Monthly Ride Count by Rider Type</span>
+              <span data-en="Monthly Average Ride Length by Rider Type" data-ja="月別の平均乗車時間">Monthly Average Ride Length by Rider Type</span>
+              <span data-en="Ride Count by Bike Type and Rider Type" data-ja="自転車タイプ・利用者タイプ別の乗車回数">Ride Count by Bike Type and Rider Type</span>
+            </div>
+          </section>
+        </div>
+
         <div class="findings">
           <div class="findings-title"><span class="panel-label" data-en="KEY FINDINGS" data-ja="主な分析結果">KEY FINDINGS</span><p data-en="What the data revealed" data-ja="データから見えたこと">What the data revealed</p></div>
           <div class="finding-list">
@@ -118,7 +260,7 @@
     </section>
 
     <section class="next-section section-wrap">
-      <div class="section-kicker"><span>03</span><span data-en="NEXT" data-ja="これから">NEXT</span></div>
+      <div class="section-kicker"><span>06</span><span data-en="NEXT" data-ja="これから">NEXT</span></div>
       <div class="next-grid">
         <h2 data-en="More projects<br>coming soon." data-ja="これからも、<br>分析プロジェクトを。">More projects<br>coming soon.</h2>
         <p data-en="This portfolio will grow as I work on new projects and continue developing my skills in data analysis, visualization, and problem-solving." data-ja="新しいプロジェクトに取り組みながら、データ分析・可視化・課題解決のスキルを磨き、ポートフォリオを充実させていきます。">This portfolio will grow as I work on new projects and continue developing my skills in data analysis, visualization, and problem-solving.</p>
